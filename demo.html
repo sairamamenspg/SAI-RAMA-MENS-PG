@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Building Inmate Registration + Room Availability</title>
+  <style>
+    :root{
+      --bg:#0f172a;      /* slate-900 */
+      --card:#111827;    /* gray-900 */
+      --muted:#334155;   /* slate-600 */
+      --text:#e5e7eb;    /* gray-200 */
+      --accent:#22d3ee;  /* cyan-400 */
+      --ok:#10b981;      /* emerald-500 */
+      --bad:#ef4444;     /* red-500 */
+      --warn:#f59e0b;    /* amber-500 */
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0b1025,#0f172a);color:var(--text);font:16px/1.4 system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+    .container{max-width:1200px;margin:32px auto;padding:0 16px}
+    .grid{display:grid;gap:16px}
+    .grid-2{grid-template-columns:1.4fr 1fr}
+    @media(max-width:1024px){.grid-2{grid-template-columns:1fr}}
+    .card{background:rgba(255,255,255,0.04);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.3)}
+    h1{font-size:28px;margin:0 0 8px;letter-spacing:.3px}
+    h2{font-size:18px;margin:0 0 12px;color:#cbd5e1}
+    label{display:block;margin:10px 0 6px;color:#cbd5e1;font-size:14px}
+    input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);background:#0b1228;color:var(--text)}
+    input[type="date"]{color-scheme:dark}
+    .row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .row-3{grid-template-columns:repeat(3,1fr)}
+    @media(max-width:600px){.row,.row-3{grid-template-columns:1fr}}
+    button{cursor:pointer;border:0;border-radius:14px;padding:12px 14px;font-weight:600}
+    .btn{background:var(--accent);color:#062529}
+    .btn.secondary{background:#1f2937;color:#e5e7eb;border:1px solid rgba(255,255,255,0.1)}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    th,td{text-align:left;padding:10px 12px}
+    thead th{font-size:13px;color:#cbd5e1;border-bottom:1px solid rgba(255,255,255,0.12)}
+    tbody tr{background:#0b1228;border:1px solid rgba(255,255,255,0.08)}
+    tbody tr td:first-child{border-top-left-radius:10px;border-bottom-left-radius:10px}
+    tbody tr td:last-child{border-top-right-radius:10px;border-bottom-right-radius:10px}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px}
+    .tag.ok{background:rgba(16,185,129,.15);color:var(--ok);border:1px solid rgba(16,185,129,.3)}
+    .tag.bad{background:rgba(239,68,68,.15);color:var(--bad);border:1px solid rgba(239,68,68,.3)}
+    .muted{color:#94a3b8}
+    .note{font-size:12px;color:#9ca3af}
+    .hr{height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);margin:12px 0}
+  </style>
+</head>
+<body>
+  <div class="container grid grid-2">
+    <section class="card">
+      <h1>Inmate Registration</h1>
+      <p class="muted">Single‑file HTML that mimics the Google Form and updates live room availability with your building rules.</p>
+      <div class="hr"></div>
+      <form id="inmateForm">
+        <div class="row">
+          <div>
+            <label>Inmate Name *</label>
+            <input required id="name" placeholder="Full name" />
+          </div>
+          <div>
+            <label>Contact Number *</label>
+            <input required id="contact" placeholder="10-digit phone" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Date of Joining *</label>
+            <input type="date" required id="doj" />
+          </div>
+          <div>
+            <label>Status *</label>
+            <select id="status" required>
+              <option value="Currently Staying">Currently Staying</option>
+              <option value="Checked Out">Checked Out</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-3 row">
+          <div>
+            <label>Floor *</label>
+            <select id="floor" required></select>
+          </div>
+          <div>
+            <label>Room Number *</label>
+            <select id="room" required></select>
+          </div>
+          <div>
+            <label>Bed Number *</label>
+            <select id="bed" required></select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Advance Fee *</label>
+            <input required id="advance" type="number" min="0" step="1" placeholder="e.g., 5000" />
+          </div>
+          <div>
+            <label>Monthly Fee *</label>
+            <input required id="monthly" type="number" min="0" step="1" placeholder="e.g., 3500" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Check Out Date</label>
+            <input type="date" id="checkout" />
+          </div>
+          <div>
+            <label>Sharing Type (auto)</label>
+            <input id="sharing" disabled />
+          </div>
+        </div>
+        <div class="toolbar" style="margin-top:12px">
+          <button class="btn" type="submit">Save Entry</button>
+          <button class="btn secondary" type="button" id="exportBtn">Export CSV</button>
+          <span class="note">Data saves to your browser (localStorage).</span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Room Availability</h2>
+      <div class="hr"></div>
+      <div id="floorSummary" class="note" style="margin-bottom:10px"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Floor</th>
+            <th>Capacity</th>
+            <th>Occupied</th>
+            <th>Availability</th>
+          </tr>
+        </thead>
+        <tbody id="availabilityBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card" style="grid-column:1/-1">
+      <h2>Current Occupants</h2>
+      <div class="hr"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Contact</th>
+            <th>Room</th>
+            <th>Bed</th>
+            <th>Floor</th>
+            <th>DOJ</th>
+            <th>Status</th>
+            <th>Advance</th>
+            <th>Monthly</th>
+          </tr>
+        </thead>
+        <tbody id="occupantsBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+<script>
+// ---------- Data Model ----------
+// Building layout per your specs:
+// Floor 1: 6 rooms → 3‑share x1, 5‑share x2, 4‑share x3
+// Floors 2–5: each 8 rooms → 3‑share x2, 4‑share x4, 2‑share x2
+// Floor 6: 5 rooms → 5‑share x1, 4‑share x4
+
+const Layout = {
+  1: [ {cap:3, qty:1}, {cap:5, qty:2}, {cap:4, qty:3} ],
+  2: [ {cap:3, qty:2}, {cap:4, qty:4}, {cap:2, qty:2} ],
+  3: [ {cap:3, qty:2}, {cap:4, qty:4}, {cap:2, qty:2} ],
+  4: [ {cap:3, qty:2}, {cap:4, qty:4}, {cap:2, qty:2} ],
+  5: [ {cap:3, qty:2}, {cap:4, qty:4}, {cap:2, qty:2} ],
+  6: [ {cap:5, qty:1}, {cap:4, qty:4} ]
+};
+
+function buildRoomsFromLayout(){
+  const rooms = {}; // key: roomNo, value: {floor, capacity, occupied:Set}
+  const makeRoomNo = (floor, idx) => `${floor}${String(idx).padStart(2,'0')}`; // 101, 102...
+  for (let floor=1; floor<=6; floor++){
+    let idx = 1;
+    for (const block of Layout[floor]){
+      for (let i=0;i<block.qty;i++){
+        const roomNo = makeRoomNo(floor, idx++);
+        rooms[roomNo] = { floor, capacity: block.cap, occupied: new Set() };
+      }
+    }
+  }
+  return rooms;
+}
+
+// Persisted state
+const StorageKeys = {
+  occupants: 'pg_occupants_v1',
+};
+
+const Rooms = buildRoomsFromLayout();
+
+function saveOccupants(list){
+  localStorage.setItem(StorageKeys.occupants, JSON.stringify(list));
+}
+function loadOccupants(){
+  try{ return JSON.parse(localStorage.getItem(StorageKeys.occupants) || '[]'); }catch{ return [] }
+}
+
+// Recompute occupancy set from occupants list
+function recomputeOccupancy(){
+  // clear
+  Object.values(Rooms).forEach(r => r.occupied = new Set());
+  const occupants = loadOccupants();
+  occupants.forEach(o => {
+    if (o.status === 'Currently Staying'){
+      const room = Rooms[o.room];
+      if (room){ room.occupied.add(String(o.bed)); }
+    }
+  });
+}
+
+// ---------- UI Helpers ----------
+function el(id){ return document.getElementById(id); }
+
+function populateFloors(){
+  const f = el('floor');
+  f.innerHTML = '<option value="" disabled selected>Select Floor</option>' +
+    Array.from({length:6}, (_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+}
+
+function roomsOnFloor(floor){
+  return Object.keys(Rooms).filter(r => Rooms[r].floor === Number(floor))
+    .sort((a,b)=>Number(a)-Number(b));
+}
+
+function populateRooms(){
+  const floor = el('floor').value;
+  const r = el('room');
+  if (!floor){ r.innerHTML = '<option value="" disabled selected>Select Room</option>'; return; }
+  const list = roomsOnFloor(floor);
+  r.innerHTML = '<option value="" disabled selected>Select Room</option>' +
+    list.map(x=>`<option value="${x}">${x}</option>`).join('');
+  el('sharing').value = '';
+  populateBeds();
+}
+
+function populateBeds(){
+  const roomNo = el('room').value;
+  const b = el('bed');
+  if (!roomNo){ b.innerHTML = '<option value="" disabled selected>Select Bed</option>'; return; }
+  const room = Rooms[roomNo];
+  el('sharing').value = `${room.capacity} Sharing`;
+  const taken = room.occupied;
+  const options = [];
+  for (let i=1;i<=room.capacity;i++){
+    const disabled = taken.has(String(i)) ? 'disabled' : '';
+    options.push(`<option ${disabled} value="${i}">Bed ${i} ${disabled? '(Occupied)':''}</option>`);
+  }
+  b.innerHTML = '<option value="" disabled selected>Select Bed</option>' + options.join('');
+}
+
+function renderAvailability(){
+  recomputeOccupancy();
+  const body = el('availabilityBody');
+  body.innerHTML = '';
+  const rows = Object.keys(Rooms).sort((a,b)=>Number(a)-Number(b)).map(roomNo=>{
+    const r = Rooms[roomNo];
+    const occ = r.occupied.size;
+    const available = occ < r.capacity;
+    return `<tr>
+      <td><strong>${roomNo}</strong></td>
+      <td>${r.floor}</td>
+      <td>${r.capacity}</td>
+      <td>${occ}</td>
+      <td>${available ? '<span class="tag ok">Available</span>' : '<span class="tag bad">Not Available</span>'}</td>
+    </tr>`;
+  }).join('');
+  body.innerHTML = rows;
+  renderFloorSummary();
+}
+
+function renderFloorSummary(){
+  const stats = {};
+  for (let f=1; f<=6; f++){
+    stats[f] = { rooms:0, capacity:0, occupied:0 };
+  }
+  Object.entries(Rooms).forEach(([roomNo, r])=>{
+    stats[r.floor].rooms++;
+    stats[r.floor].capacity += r.capacity;
+    stats[r.floor].occupied += r.occupied.size;
+  });
+  const parts = [];
+  for (let f=1; f<=6; f++){
+    const s = stats[f];
+    const availBeds = s.capacity - s.occupied;
+    parts.push(`<span>Floor <b>${f}</b>: Rooms ${s.rooms}, Beds ${s.occupied}/${s.capacity} occupied, <b>${availBeds}</b> free</span>`);
+  }
+  el('floorSummary').innerHTML = parts.join(' &nbsp;•&nbsp; ');
+}
+
+function renderOccupants(){
+  const body = el('occupantsBody');
+  const list = loadOccupants();
+  body.innerHTML = list.map(o => `
+    <tr>
+      <td>${o.name}</td>
+      <td>${o.contact}</td>
+      <td>${o.room}</td>
+      <td>${o.bed}</td>
+      <td>${o.floor}</td>
+      <td>${o.doj||''}</td>
+      <td>${o.status}</td>
+      <td>${o.advance}</td>
+      <td>${o.monthly}</td>
+    </tr>`).join('');
+}
+
+function exportCSV(){
+  const list = loadOccupants();
+  const headers = ["Name","Contact","Floor","Room","Bed","DateOfJoining","Status","Advance","Monthly","Checkout"];
+  const rows = list.map(o=>[
+    o.name,o.contact,o.floor,o.room,o.bed,o.doj,o.status,o.advance,o.monthly,o.checkout
+  ]);
+  const csv = [headers.join(','), ...rows.map(r=>r.map(x=>`"${(x??'').toString().replaceAll('"','""')}"`).join(','))].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'occupants.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Form Handling ----------
+function handleSubmit(e){
+  e.preventDefault();
+  const name = el('name').value.trim();
+  const contact = el('contact').value.trim();
+  const doj = el('doj').value;
+  const status = el('status').value;
+  const floor = Number(el('floor').value);
+  const room = el('room').value;
+  const bed = Number(el('bed').value);
+  const advance = Number(el('advance').value||0);
+  const monthly = Number(el('monthly').value||0);
+  const checkout = el('checkout').value;
+
+  if (!room || !bed){ alert('Please select room and bed.'); return; }
+
+  const occupants = loadOccupants();
+
+  // If Checked Out → remove any matching current stay
+  if (status === 'Checked Out'){
+    const before = occupants.length;
+    const filtered = occupants.filter(o => !(o.room===room && Number(o.bed)===bed && o.status==='Currently Staying'));
+    if (filtered.length === before){
+      alert('No matching current occupant found for this room/bed. Saved as record anyway.');
+    }
+    occupants.push({name, contact, doj, status, floor, room, bed, advance, monthly, checkout});
+    saveOccupants(filtered);
+    // keep the checkout record as history as well
+    const history = loadOccupants();
+    history.push({name, contact, doj, status, floor, room, bed, advance, monthly, checkout});
+    saveOccupants(history);
+  } else {
+    // Currently Staying → ensure bed free
+    recomputeOccupancy();
+    if (Rooms[room].occupied.has(String(bed))){
+      alert('That bed is already occupied. Please choose another.');
+      return;
+    }
+    occupants.push({name, contact, doj, status, floor, room, bed, advance, monthly, checkout});
+    saveOccupants(occupants);
+  }
+
+  // Refresh UI & reset only minimal fields
+  renderAll();
+  el('name').value='';
+  el('contact').value='';
+  el('advance').value='';
+  el('monthly').value='';
+}
+
+function renderAll(){
+  recomputeOccupancy();
+  populateRooms();
+  populateBeds();
+  renderAvailability();
+  renderOccupants();
+}
+
+// ---------- Init ----------
+(function init(){
+  populateFloors();
+  el('floor').addEventListener('change', populateRooms);
+  el('room').addEventListener('change', populateBeds);
+  el('inmateForm').addEventListener('submit', handleSubmit);
+  el('exportBtn').addEventListener('click', exportCSV);
+  renderAll();
+})();
+</script>
+</body>
+</html>
